@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AQUA MONITOR - Monitoring Air Real-Time</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+body {
+    background: #07111f;
+    color: #e5edf9;
+}
+
+.container {
+    max-width: 1400px;
+    width: 95%;
+    margin: auto;
+    padding: 25px 0;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+.logo h1 {
+    color: #38bdf8;
+    font-size: 28px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.live-badge {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: rgba(34, 197, 94, 0.15);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    letter-spacing: 1px;
+}
+
+.logo p {
+    color: #94a3b8;
+    margin-top: 6px;
+    font-size: 13px;
+}
+
+.connection {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    background: #11243a;
+    border: 1px solid #23415e;
+    border-radius: 30px;
+    font-size: 13px;
+}
+
+.dot {
+    width: 10px;
+    height: 10px;
+    background: #f59e0b;
+    border-radius: 50%;
+}
+
+.dot.online {
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+    animation: pulse 1.8s infinite;
+}
+
+.dot.offline {
+    background: #ef4444;
+}
+
+@keyframes pulse {
+    0% { transform: scale(0.95); opacity: 0.9; }
+    50% { transform: scale(1.25); opacity: 1; }
+    100% { transform: scale(0.95); opacity: 0.9; }
+}
+
+.section-title {
+    margin: 25px 0 15px;
+    font-size: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.live-timer {
+    font-size: 12px;
+    font-weight: normal;
+    color: #94a3b8;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+}
+
+.card {
+    background: #101f33;
+    border: 1px solid #1e3a5b;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 8px 20px rgba(0,0,0,.15);
+    transition: border-color 0.3s ease, transform 0.2s ease;
+}
+
+.card.flash {
+    border-color: #38bdf8;
+}
+
+.label {
+    color: #94a3b8;
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.value {
+    color: #38bdf8;
+    font-size: 36px;
+    font-weight: bold;
+}
+
+.unit {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.footer-card {
+    color: #64748b;
+    font-size: 12px;
+    margin-top: 15px;
+}
+
+.status {
+    display: inline-block;
+    padding: 10px 20px;
+    border-radius: 30px;
+    font-weight: bold;
+    color: #4ade80;
+    background: #164e35;
+}
+
+.status.WASPADA {
+    color: #fbbf24;
+    background: #594017;
+}
+
+.status.BAHAYA {
+    color: #fb7185;
+    background: #581c27;
+}
+
+.charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.chart-card {
+    height: 350px;
+}
+
+.chart-card canvas {
+    max-height: 270px;
+}
+
+.history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+button {
+    padding: 11px 15px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    color: white;
+    font-weight: bold;
+    background: #0284c7;
+}
+
+button:hover {
+    opacity: .85;
+}
+
+.csv {
+    background: #15803d;
+}
+
+.excel {
+    background: #0f766e;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    max-height: 450px;
+    overflow-y: auto;
+}
+
+table {
+    width: 100%;
+    min-width: 650px;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 14px;
+    text-align: left;
+    border-bottom: 1px solid #20354d;
+    font-size: 13px;
+}
+
+th {
+    color: #38bdf8;
+    background: #142840;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+td {
+    color: #cbd5e1;
+}
+
+tr.row-new {
+    animation: highlightRow 1.5s ease;
+}
+
+@keyframes highlightRow {
+    0% { background-color: rgba(56, 189, 248, 0.25); }
+    100% { background-color: transparent; }
+}
+
+.tag {
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.tag.NORMAL {
+    color: #4ade80;
+    background: #164e35;
+}
+
+.tag.WASPADA {
+    color: #fbbf24;
+    background: #594017;
+}
+
+.tag.BAHAYA {
+    color: #fb7185;
+    background: #581c27;
+}
+
+.last-update {
+    margin-top: 15px;
+    font-size: 12px;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #64748b;
+    font-size: 12px;
+    margin-top: 30px;
+    border-top: 1px solid #1e3a5b;
+}
+
+@media(max-width: 850px) {
+    .cards {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .charts {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media(max-width: 550px) {
+    .cards {
+        grid-template-columns: 1fr;
+    }
+
+    .logo h1 {
+        font-size: 23px;
+    }
+
+    .value {
+        font-size: 30px;
+    }
+}
+.status.ERROR,.tag.ERROR,.status.UNKNOWN,.tag.UNKNOWN {color:#cbd5e1;background:#334155;}
+
+:root{color-scheme:dark;--bg:#080e19;--panel:#111b2b;--line:#25344a;--text:#e9f0fa;--muted:#9baec5;--accent:#38bdf8;--grid:#25344a;--head:#17263a;--shadow:0 8px 30px #0002}
+:root[data-theme="light"]{color-scheme:light;--bg:#f1f5f9;--panel:#fff;--line:#dce5ef;--text:#17283e;--muted:#52657d;--accent:#0369a1;--grid:#e2e8f0;--head:#edf4fa;--shadow:0 8px 30px #3341550b}
+body{background:var(--bg);color:var(--text);transition:background .2s,color .2s;font-variant-numeric:tabular-nums}
+.container{max-width:1440px;width:94%;padding:32px 0}
+header{padding:22px 24px;background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow)}
+.logo h1{color:var(--text);font-size:24px;letter-spacing:-.8px}.logo p,.label,.footer-card,.unit,.live-timer,.last-update,footer{color:var(--muted)}
+.brand{font-size:11px;letter-spacing:2.5px;color:var(--accent);font-weight:800;margin-bottom:9px}.header-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.connection{background:var(--bg);border-color:var(--line)}
+.theme-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.theme-control select{background:var(--bg);color:var(--text);border:1px solid var(--line);padding:10px;border-radius:10px;font:inherit}
+.cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.card{background:var(--panel);border-color:var(--line);box-shadow:var(--shadow);border-radius:20px;padding:22px;min-width:0}.card:hover{border-color:var(--accent)}.value{font-size:clamp(27px,3vw,40px);color:var(--accent);letter-spacing:-1.5px}.sensor-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#38bdf81a;color:var(--accent);margin-bottom:18px;font-size:20px;font-weight:700}.label{font-weight:600;margin-bottom:12px}.footer-card{line-height:1.6}.section-title{margin:32px 0 16px;letter-spacing:-.3px}.charts{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.chart-card{height:300px}.chart-card canvas{max-height:225px}th{background:var(--head);color:var(--accent)}td{color:var(--text)}th,td,footer{border-color:var(--line)}.table-wrap{border:1px solid var(--line);border-radius:12px}tbody tr:hover{background:var(--head)}button{border-radius:11px}.notice{padding:14px 18px;border:1px solid var(--line);border-radius:14px;color:var(--muted);font-size:13px;line-height:1.6;margin-top:18px}.live-badge{color:var(--accent);background:#38bdf812;border-color:#38bdf840}.status{font-size:13px;max-width:100%;white-space:normal}
+@media(max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr 1fr}.charts .chart-card:last-child{grid-column:1/-1}}
+@media(max-width:600px){.container{padding:14px 0}.cards,.charts{grid-template-columns:1fr}.charts .chart-card:last-child{grid-column:auto}header,.card{padding:18px}.header-actions{width:100%}.logo h1{font-size:20px}.connection{font-size:11px}.section-title{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.theme-menu{position:relative;margin-left:auto}.theme-menu summary{list-style:none;cursor:pointer;width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:28px;line-height:1}.theme-menu summary::-webkit-details-marker{display:none}.theme-popup{position:absolute;right:0;top:50px;z-index:20;width:190px;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}.theme-popup strong{display:block;font-size:12px;color:var(--muted);padding:6px 8px}.theme-popup label{display:flex;align-items:center;gap:10px;padding:10px 8px;border-radius:8px;cursor:pointer;font-size:13px}.theme-popup label:hover{background:var(--head)}.theme-popup input{accent-color:var(--accent)}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+    <div class="logo">
+        <h1>Dashboard Monitoring</h1>
+        <p>Monitoring Fraksi NH₃, pH dan Suhu Air Kolam Berbasis IoT</p>
+    </div>
+
+    <div class="header-actions"><div class="connection">
+        <span class="dot" id="dot"></span>
+        <span id="connectionText">Menghubungkan ke Firebase...</span>
+    </div>
+<details class="theme-menu" id="themeMenu"><summary aria-label="Pengaturan tema" title="Pengaturan tema">&#8942;</summary><div class="theme-popup"><strong>Tema tampilan</strong><label><input type="radio" name="theme" value="auto"> Otomatis</label><label><input type="radio" name="theme" value="dark"> Dark Mode</label><label><input type="radio" name="theme" value="light"> Light Mode</label></div></details>
+</div></header>
+
+<h2 class="section-title">
+    <span>Data Pengukuran Terbaru</span>
+    <span class="live-timer" id="ageCounter">Menunggu sinyal sensor...</span>
+</h2>
+
+<div class="cards">
+
+    <div class="card" id="cardAmonia"><div class="sensor-icon" aria-hidden="true">NH₃</div>
+        <div class="label">Fraksi Amonia Bebas (NH₃)</div>
+        <span class="value" id="amonia">--</span>
+        <span class="unit">%</span>
+        <div class="footer-card">Estimasi Emerson dari pH dan suhu</div>
+    </div>
+
+    <div class="card" id="cardPH"><div class="sensor-icon" aria-hidden="true">pH</div>
+        <div class="label">Derajat Keasaman (pH)</div>
+        <span class="value" id="ph">--</span>
+        <div class="footer-card">Sensor PH-4502C</div>
+    </div>
+
+    <div class="card" id="cardSuhu"><div class="sensor-icon" aria-hidden="true">°C</div><div class="label">Suhu Air</div><span class="value" id="suhu">--</span> <span class="unit">°C</span><div class="footer-card">Sensor DS18B20</div></div>
+    <div class="card" id="cardStatus"><div class="sensor-icon" aria-hidden="true">✓</div>
+        <div class="label">Status Pemantauan</div>
+        <span class="status" id="status">MENUNGGU</span>
+        <div class="footer-card" id="statusInfo">
+            Menunggu data sensor
+        </div>
+    </div>
+
+</div>
+
+<div class="notice">Fraksi NH₃ (%) dihitung dengan metode Emerson. Penilaian konsentrasi amonia (mg/L) membutuhkan data TAN. Status mengikuti ESP32.</div>
+<h2 class="section-title">
+    <span>Grafik Monitoring Real-Time</span>
+    <span class="live-timer">30 data terbaru sejak halaman dibuka (interval ESP32 10 detik)</span>
+</h2>
+
+<div class="charts">
+
+    <div class="card chart-card">
+        <div class="label">Grafik Fraksi NH₃ (%)</div>
+        <canvas id="grafikAmonia"></canvas>
+    </div>
+
+    <div class="card chart-card">
+        <div class="label">Grafik pH Air</div>
+        <canvas id="grafikPH"></canvas>
+    </div>
+
+<div class="card chart-card"><div class="label">Grafik Suhu Air (°C)</div><canvas id="grafikSuhu"></canvas></div>
+</div>
+<h2 class="section-title">
+    <span>Riwayat Pengukuran</span>
+    <span class="live-timer" id="totalData">Total: 0 data</span>
+</h2>
+
+<div class="card">
+
+    <div class="history-header">
+        <div class="label">
+            Riwayat Firebase setiap 15 menit (maks. 100 data terbaru)
+        </div>
+
+        <div class="buttons">
+            <button class="csv" id="btnCSV">
+                Download CSV
+            </button>
+
+            <button class="excel" id="btnExcel">
+                Download Excel
+            </button>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>No</th>
+                    <th>Waktu (WIB)</th>
+                    <th>Fraksi NH₃ (%)</th>
+                    <th>pH</th>
+                    <th>Suhu (°C)</th><th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody id="tabel">
+                <tr>
+                    <td colspan="6">Menunggu data real-time...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="last-update">
+        <span>Terakhir diperbarui: <strong id="waktuUpdate">--</strong></span>
+        <span>Sinkronisasi otomatis aktif (WebSocket Firebase)</span>
+    </div>
+
+</div>
+
+<footer>
+    AQUA MONITOR | Sistem Monitoring Kualitas Air Berbasis IoT
+    <br><br>
+    ESP32 | DS18B20 | PH-4502C | Firebase Realtime Database
+</footer>
+
+</div>
+
+<script>
+(()=>{const menu=document.getElementById('themeMenu'), radios=[...menu.querySelectorAll('input')], media=matchMedia('(prefers-color-scheme: dark)');let choice='auto';try{choice=localStorage.getItem('aqua-theme')||'auto'}catch(e){}if(!['auto','dark','light'].includes(choice))choice='auto';function apply(){radios.forEach(r=>r.checked=r.value===choice);document.documentElement.dataset.theme=choice==='auto'?(media.matches?'dark':'light'):choice;window.dispatchEvent(new Event('aqua-theme-change'))}radios.forEach(r=>r.addEventListener('change',()=>{choice=r.value;try{localStorage.setItem('aqua-theme',choice)}catch(e){}apply();menu.open=false;menu.querySelector('summary').focus()}));document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus()}});media.addEventListener('change',apply);apply()})();
+</script>
+<script type="module">
+
+// =================================================
+// 1. IMPORT FIREBASE
+// =================================================
+
+import { initializeApp } from
+"https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+
+import {
+    getDatabase,
+    ref,
+    onValue,
+    query,
+    orderByChild,
+    limitToLast
+} from
+"https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+import {
+    getAuth,
+    signInAnonymously
+} from
+"https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+
+
+// =================================================
+// 2. KONFIGURASI FIREBASE
+// =================================================
+
+const firebaseConfig = {
+    apiKey: "AIzaSyDYazCEPDzYwoyMbXl2YTjWT2i5rS9u_tM",
+    authDomain: "monitoring-air-7e9ce.firebaseapp.com",
+    databaseURL: "https://monitoring-air-7e9ce-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "monitoring-air-7e9ce",
+    storageBucket: "monitoring-air-7e9ce.firebasestorage.app",
+    messagingSenderId: "1065819957412",
+    appId: "1:1065819957412:web:10939d3d50b228adf9de31"
+};
+
+
+// =================================================
+// 3. INISIALISASI
+// =================================================
+
+const app = initializeApp(firebaseConfig);
+const database = getDatabase(app);
+const auth = getAuth(app);
+
+let dataRiwayat = [], live = [], lastTimestamp = null, connected = false;
+const el = id => document.getElementById(id);
+const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+const fmt = (v,n=2) => num(v) === null ? '--' : v.toFixed(n);
+const valid = d => d && d.amonia_unit === '%';
+const status = d => ['NORMAL','WASPADA','BAHAYA','SENSOR ERROR'].includes(d.status) ? d.status : 'TIDAK DIKETAHUI';
+const cls = s => s === 'SENSOR ERROR' ? 'ERROR' : s === 'TIDAK DIKETAHUI' ? 'UNKNOWN' : s;
+const waktu = t => num(t) && t > 0 ? new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '--';
+const charts = [['grafikAmonia','Fraksi NH₃ (%)','amonia','#38bdf8'],['grafikPH','pH','ph','#a78bfa'],['grafikSuhu','Suhu (°C)','suhu','#34d399']].map(([id,label,key,color]) => ({key, chart:new Chart(el(id),{type:'line',data:{labels:[],datasets:[{label,data:[],borderColor:color,backgroundColor:color+"18",fill:true,borderWidth:2,pointRadius:2,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{labels:{color:'#cbd5e1'}}},scales:{x:{ticks:{color:'#94a3b8'}},y:{ticks:{color:'#94a3b8'}}}}})}));
+function themeCharts(){const style=getComputedStyle(document.documentElement),muted=style.getPropertyValue('--muted').trim(),grid=style.getPropertyValue('--grid').trim();for(const {chart} of charts){chart.options.plugins.legend.labels.color=muted;for(const axis of ['x','y']){chart.options.scales[axis].ticks.color=muted;chart.options.scales[axis].grid={color:grid};}chart.update('none');}}window.addEventListener('aqua-theme-change',themeCharts);themeCharts();
+function updateGrafik(){for(const {key,chart} of charts){chart.data.labels=live.map(d=>waktu(d.timestamp));chart.data.datasets[0].data=live.map(d=>num(d[key]));chart.update('none');}}
+function refreshConnection(){const age=lastTimestamp ? Math.max(0,Math.floor((Date.now()-lastTimestamp)/1000)):null;el('ageCounter').textContent=age===null?'Menunggu data ESP32':`Data ${age} detik lalu`;el('dot').className='dot '+(connected && age!==null && age<=35?'online':connected?'':'offline');el('connectionText').textContent=!connected?'Firebase terputus':age===null?'Firebase terhubung, menunggu ESP32':age>35?'Firebase terhubung, data ESP32 tidak terbaru':'Firebase terhubung, data terbaru';}
+setInterval(refreshConnection,1000);
+function errorRead(e){console.error(e);el('statusInfo').textContent='Gagal membaca Firebase: '+e.message;}
+function latest(d){if(!valid(d)){lastTimestamp=null;for(const k of ['amonia','ph','suhu'])el(k).textContent='--';el('status').textContent='MENUNGGU';el('status').className='status UNKNOWN';el('statusInfo').textContent='Menunggu data format ESP32 terbaru (%)';el('waktuUpdate').textContent='--';refreshConnection();return;}el('amonia').textContent=fmt(d.amonia,3);el('ph').textContent=fmt(d.ph);el('suhu').textContent=fmt(d.suhu);const st=status(d);el('status').textContent=st;el('status').className='status '+cls(st);el('statusInfo').textContent=st==='SENSOR ERROR'?'Periksa sensor': 'Status ESP32 berdasarkan pH dan suhu, bukan keamanan konsentrasi NH₃.';lastTimestamp=num(d.timestamp);el('waktuUpdate').textContent=waktu(lastTimestamp);if(lastTimestamp && !live.some(x=>x.timestamp===lastTimestamp)){live.push(d);live.sort((a,b)=>a.timestamp-b.timestamp);live=live.slice(-30);updateGrafik();}refreshConnection();}
+function updateTabel(){el('totalData').textContent=`Total: ${dataRiwayat.length} data (maks. 100)`;const body=el('tabel');body.replaceChildren();if(!dataRiwayat.length){body.innerHTML='<tr><td colspan="6">Belum ada riwayat format terbaru</td></tr>';return;}[...dataRiwayat].reverse().forEach((d,i)=>{const row=body.insertRow();[i+1,waktu(d.timestamp),fmt(d.amonia,3),fmt(d.ph),fmt(d.suhu)].forEach(v=>row.insertCell().textContent=v);const badge=document.createElement('span');badge.className='tag '+cls(status(d));badge.textContent=status(d);row.insertCell().appendChild(badge);});}
+const headers=['No','Waktu (WIB)','Fraksi NH3 (%)','pH','Suhu (°C)','Status'];
+const rows=()=>dataRiwayat.map((d,i)=>[i+1,waktu(d.timestamp),num(d.amonia),num(d.ph),num(d.suhu),status(d)]);
+el('btnCSV').onclick=()=>{if(!dataRiwayat.length)return alert('Data belum tersedia');const csv=[headers,...rows()].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='data_monitoring.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+el('btnExcel').onclick=()=>{if(!dataRiwayat.length)return alert('Data belum tersedia');const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([headers,...rows()]),'Monitoring');XLSX.writeFile(wb,'data_monitoring.xlsx');};
+signInAnonymously(auth).then(()=>{onValue(ref(database,'.info/connected'),s=>{connected=s.val()===true;refreshConnection();});onValue(ref(database,'monitoring/latest'),s=>latest(s.val()),errorRead);onValue(query(ref(database,'monitoring/history'),orderByChild('timestamp'),limitToLast(100)),s=>{dataRiwayat=[];s.forEach(c=>{if(valid(c.val()))dataRiwayat.push(c.val());});updateTabel();},errorRead);}).catch(errorRead);
+</script>
+
+</body>
+</html>
